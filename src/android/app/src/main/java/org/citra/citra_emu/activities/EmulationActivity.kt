@@ -44,6 +44,7 @@ import org.citra.citra_emu.features.settings.utils.SettingsFile
 import org.citra.citra_emu.fragments.EmulationFragment
 import org.citra.citra_emu.fragments.MessageDialogFragment
 import org.citra.citra_emu.model.Game
+import org.citra.citra_emu.romm.RomMLibrary
 import org.citra.citra_emu.ui.main.MainActivity
 import org.citra.citra_emu.utils.BuildUtil
 import org.citra.citra_emu.utils.CitraDirectoryUtils
@@ -405,7 +406,9 @@ class EmulationActivity : AppCompatActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // TODO: Move this check into native code - prevents crash if input pressed before starting emulation
         if (!NativeLibrary.isRunning()) {
-            return false
+            // RomM: the back button quits a streamed game that is still loading.
+            return event.keyCode == KeyEvent.KEYCODE_BACK &&
+                processGame?.let(RomMLibrary::isRomMGame) == true && super.dispatchKeyEvent(event)
         }
 
         if (emulationFragment.isDrawerOpen()) {

@@ -72,6 +72,9 @@ import org.citra.citra_emu.features.settings.model.IntSetting
 import org.citra.citra_emu.features.settings.ui.SettingsActivity
 import org.citra.citra_emu.features.settings.utils.SettingsFile
 import org.citra.citra_emu.model.Game
+import org.citra.citra_emu.romm.RomMBoot
+import org.citra.citra_emu.romm.RomMLibrary
+import org.citra.citra_emu.romm.RomMStats
 import org.citra.citra_emu.utils.DirectoryInitialization
 import org.citra.citra_emu.utils.DirectoryInitialization.DirectoryInitializationState
 import org.citra.citra_emu.utils.EmulationLifecycleUtil
@@ -160,6 +163,7 @@ class EmulationFragment :
         // So this fragment doesn't restart on configuration changes; i.e. rotation.
         retainInstance = true
         emulationState = EmulationState(launchPath)
+        RomMLibrary.onGameStarted(launchPath, game) // RomM
         screenAdjustmentUtil =
             ScreenAdjustmentUtil(
                 requireContext(),
@@ -167,6 +171,12 @@ class EmulationFragment :
             )
         EmulationLifecycleUtil.addPauseResumeHook(onPause)
         EmulationLifecycleUtil.addShutdownHook(onShutdown)
+    }
+
+    /** RomM: a streamed game can wait for the server before it has started. */
+    private fun quitWhileLoading() {
+        emulationState.stop()
+        requireActivity().finish()
     }
 
     private fun abortLaunch() {
@@ -426,6 +436,7 @@ class EmulationFragment :
             object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
                     if (!emulationViewModel.emulationStarted.value) {
+                        if (RomMLibrary.isRomMGame(game)) quitWhileLoading() // RomM
                         return
                     }
 
@@ -1563,6 +1574,7 @@ class EmulationFragment :
                         binding.performanceOverlayShowText.setBackgroundResource(0)
                     }
 
+                    RomMStats.appendTo(sb) // RomM
                     binding.performanceOverlayShowText.text = sb.toString()
                 }
                 perfStatsUpdateHandler.postDelayed(perfStatsUpdater!!, 1000)
@@ -1783,7 +1795,10 @@ class EmulationFragment :
                     TurboHelper.setTurboEnabled(false, false)
                     Thread({
                         Log.debug("[EmulationFragment] Starting emulation thread.")
-                        NativeLibrary.run(gamePath)
+                        // RomM
+                        RomMBoot.play(gamePath, { !isStopped }) {
+                            NativeLibrary.run(gamePath)
+                        }
                     }, "NativeEmulation").start()
                 }
 

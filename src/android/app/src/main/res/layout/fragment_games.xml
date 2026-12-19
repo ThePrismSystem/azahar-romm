@@ -29,6 +29,14 @@
             android:clipToPadding="false"
             tools:listitem="@layout/card_game" />
 
+        <!-- RomM: progress while the details of RomM games are read -->
+        <io.github.theprismsystem.romm.ui.RomMScanBar
+            android:id="@+id/romm_scan_bar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_alignParentTop="true"
+            android:background="?attr/colorSurface" />
+
     </RelativeLayout>
 
 </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>

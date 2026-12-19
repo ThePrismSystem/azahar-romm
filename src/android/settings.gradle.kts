@@ -20,3 +20,5 @@ dependencyResolutionManagement {
 }
 
 include(":app")
+include(":romm-kit") // RomM
+project(":romm-kit").projectDir = file("../../externals/RomM-On-Demand/android/kit") // RomM

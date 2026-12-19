@@ -106,3 +106,6 @@
 [submodule "microtar"]
 	path = externals/microtar
 	url = https://github.com/azahar-emu/microtar
+[submodule "externals/RomM-On-Demand"]
+	path = externals/RomM-On-Demand
+	url = https://github.com/ThePrismSystem/RomM-On-Demand.git

@@ -57,6 +57,7 @@ import org.citra.citra_emu.features.settings.ui.SettingsActivity
 import org.citra.citra_emu.features.settings.utils.SettingsFile
 import org.citra.citra_emu.fragments.IndeterminateProgressDialogFragment
 import org.citra.citra_emu.model.Game
+import org.citra.citra_emu.romm.RomMLibrary
 import org.citra.citra_emu.utils.BuildUtil
 import org.citra.citra_emu.utils.FileUtil
 import org.citra.citra_emu.utils.GameIconUtils
@@ -157,7 +158,7 @@ class GameAdapter(
 
     // Triggers a library refresh if the user clicks on stale data
     private fun gameExists(holder: GameViewHolder): Boolean {
-        if (holder.game.isInstalled) {
+        if (holder.game.isInstalled || RomMLibrary.isRomMGame(holder.game)) { // RomM
             return true
         }
         val path = holder.game.path
@@ -676,6 +677,18 @@ class GameAdapter(
         }
         compressDecompressButton.text =
             context.getString(if (!game.isCompressed) R.string.compress else R.string.decompress)
+        if (RomMLibrary.isRomMGame(game)) compressDecompressButton.visibility = View.GONE // RomM
+
+        // RomM
+        bottomSheetView.findViewById<MaterialButton>(R.id.romm_saves).apply {
+            visibility = if (RomMLibrary.canPickSaves(game)) View.VISIBLE else View.GONE
+            setOnClickListener {
+                RomMLibrary.pickSaves(game) {
+                    activity.takeUnless { it.isFinishing }?.supportFragmentManager
+                }
+                bottomSheetDialog.dismiss()
+            }
+        }
 
         bottomSheetView.findViewById<MaterialButton>(R.id.menu_button_open).setOnClickListener {
             showOpenContextMenu(it, game)

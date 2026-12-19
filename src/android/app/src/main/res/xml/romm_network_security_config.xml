@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright 2026 Azahar RomM contributors -->
+<!-- Licensed under GPLv3 or any later version -->
+<!--
+  RomM: self-hosted RomM servers often use a private CA (installed as a user certificate) or plain
+  HTTP on a home network. Plain HTTP is only used after the user approves it in RomM settings.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
