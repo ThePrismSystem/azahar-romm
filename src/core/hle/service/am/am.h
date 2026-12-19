@@ -441,6 +441,9 @@ public:
 
     bool RegisterBundle(const std::string& filename);
 
+    /// Registers a single CIA file. RomM: the updates and DLC streamed with a game.
+    bool RegisterCIA(const std::string& filename);
+
     std::vector<std::pair<u64, FS::MediaType>> List() const;
 
     bool HasTitle(u64 title_id, FS::MediaType mediatype,

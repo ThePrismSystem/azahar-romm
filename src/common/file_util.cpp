@@ -24,6 +24,7 @@
 #include "common/error.h"
 #include "common/file_util.h"
 #include "common/logging/log.h"
+#include "common/romm_files.h" // RomM
 #include "common/scope_exit.h"
 #include "common/string_util.h"
 
@@ -156,6 +157,10 @@ static void StripTailDirSlashes(std::string& fname) {
 }
 
 bool Exists(const std::string& filename) {
+    if (Common::RomM::IsStreamed(filename)) { // RomM
+        return Common::RomM::GetSize(filename).has_value();
+    }
+
     std::string copy(filename);
     StripTailDirSlashes(copy);
 
@@ -183,6 +188,9 @@ bool Exists(const std::string& filename) {
 }
 
 bool IsDirectory(const std::string& filename) {
+    if (Common::RomM::IsStreamed(filename)) { // RomM
+        return false;
+    }
 
     std::string copy(filename);
     StripTailDirSlashes(copy);
@@ -510,6 +518,10 @@ bool Copy(const std::string& srcFilename, const std::string& destFilename) {
 }
 
 u64 GetSize(const std::string& filename) {
+    if (Common::RomM::IsStreamed(filename)) { // RomM
+        return Common::RomM::GetSize(filename).value_or(0);
+    }
+
     if (!Exists(filename)) {
         LOG_ERROR(Common_Filesystem, "failed {}: No such file", filename);
         return 0;
@@ -1274,6 +1286,8 @@ void IOFile::Swap(IOFile& other) noexcept {
     std::swap(m_file, other.m_file);
     std::swap(m_fd, other.m_fd);
     std::swap(m_good, other.m_good);
+    std::swap(m_stream, other.m_stream);         // RomM
+    std::swap(m_stream_pos, other.m_stream_pos); // RomM
     std::swap(filename, other.filename);
     std::swap(openmode, other.openmode);
     std::swap(flags, other.flags);
@@ -1281,6 +1295,13 @@ void IOFile::Swap(IOFile& other) noexcept {
 
 bool IOFile::Open() {
     Close();
+
+    if (Common::RomM::IsStreamed(filename)) { // RomM
+        m_stream = Common::RomM::Open(filename);
+        m_stream_pos = 0;
+        m_good = m_stream != nullptr;
+        return m_good;
+    }
 
     // Any filename with the format fd://<file_descriptor> represents a file that
     // must be opened by duplicating the provided file_descriptor. This is used
@@ -1413,6 +1434,11 @@ bool IOFile::Open() {
 }
 
 bool IOFile::Close() {
+    if (m_stream) { // RomM
+        m_stream.reset();
+        return m_good;
+    }
+
     if (!IsOpen() || 0 != FCLOSE(m_file))
         m_good = false;
 
@@ -1421,6 +1447,10 @@ bool IOFile::Close() {
 }
 
 u64 IOFile::GetSize() const {
+    if (m_stream) { // RomM
+        return m_stream->GetSize();
+    }
+
     if (IsOpen())
         return FileUtil::GetSize(m_file);
 
@@ -1428,6 +1458,18 @@ u64 IOFile::GetSize() const {
 }
 
 bool IOFile::Seek(s64 off, int origin) {
+    if (m_stream) { // RomM
+        const u64 base = origin == SEEK_SET   ? 0
+                         : origin == SEEK_CUR ? m_stream_pos
+                                              : m_stream->GetSize();
+        if (off < 0 && static_cast<u64>(-off) > base) {
+            m_good = false;
+        } else {
+            m_stream_pos = base + off;
+        }
+        return m_good;
+    }
+
     if (!IsOpen() || 0 != FSEEK(m_file, off, origin))
         m_good = false;
 
@@ -1435,6 +1477,10 @@ bool IOFile::Seek(s64 off, int origin) {
 }
 
 u64 IOFile::Tell() const {
+    if (m_stream) { // RomM
+        return m_stream_pos;
+    }
+
     if (IsOpen())
         return FTELL(m_file);
 
@@ -1442,6 +1488,10 @@ u64 IOFile::Tell() const {
 }
 
 bool IOFile::Flush() {
+    if (m_stream) { // RomM
+        return m_good;
+    }
+
     if (!IsOpen() || 0 != FFLUSH(m_file))
         m_good = false;
 
@@ -1459,6 +1509,15 @@ std::size_t IOFile::ReadImpl(void* data, std::size_t length, std::size_t elem_si
     }
 
     DEBUG_ASSERT(data != nullptr);
+
+    if (m_stream) { // RomM
+        const std::size_t bytes = m_stream->ReadAt(m_stream_pos, data, length * elem_size);
+        m_stream_pos += bytes;
+        if (bytes != length * elem_size) {
+            m_good = false;
+        }
+        return bytes / elem_size;
+    }
 
     std::size_t read = FREAD(data, elem_size, length, m_file);
     if (read != length) {
@@ -1507,6 +1566,14 @@ std::size_t IOFile::ReadAtImpl(void* data, std::size_t byte_count, std::size_t o
 
     DEBUG_ASSERT(data != nullptr);
 
+    if (m_stream) { // RomM
+        const std::size_t bytes = m_stream->ReadAt(offset, data, byte_count);
+        if (bytes != byte_count) {
+            m_good = false;
+        }
+        return bytes;
+    }
+
     std::size_t read;
 #ifdef HAVE_LIBRETRO_VFS
     std::scoped_lock lock(m_file_pos_mutex);
@@ -1526,6 +1593,11 @@ std::size_t IOFile::ReadAtImpl(void* data, std::size_t byte_count, std::size_t o
 }
 
 std::size_t IOFile::WriteImpl(const void* data, std::size_t length, std::size_t elem_size) {
+    if (m_stream) { // RomM
+        m_good = false;
+        return 0;
+    }
+
     if (!IsOpen()) {
         m_good = false;
         return std::numeric_limits<std::size_t>::max();
@@ -1585,7 +1657,7 @@ size_t IOFileBase::WriteLine(const std::string_view line) {
 }
 
 inline bool IOFile::IsOpen() const {
-    return nullptr != m_file;
+    return nullptr != m_file || m_stream; // RomM
 }
 
 inline bool IOFile::IsGood() const {
@@ -1594,6 +1666,9 @@ inline bool IOFile::IsGood() const {
 
 inline void IOFile::Clear() {
     m_good = true;
+    if (m_stream) { // RomM
+        return;
+    }
 
 #ifdef HAVE_LIBRETRO_VFS
     filestream_rewind(m_file);
@@ -1634,6 +1709,11 @@ int IOFile::GetFd() const {
 }
 
 bool IOFile::Resize(u64 size) {
+    if (m_stream) { // RomM
+        m_good = false;
+        return m_good;
+    }
+
     if (!IsOpen() || 0 !=
 #if defined(HAVE_LIBRETRO_VFS)
                          filestream_truncate(m_file, size)

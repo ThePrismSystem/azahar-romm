@@ -11,8 +11,10 @@
 #include "common/common_types.h"
 #include "common/file_derived.h"
 #include "common/logging/log.h"
+#include "common/romm_files.h" // RomM
 #include "common/tar_file.h"
 #include "core/core.h"
+#include "core/file_sys/cia_container.h" // RomM
 #include "core/file_sys/layered_fs.h"
 #include "core/file_sys/ncch_container.h"
 #include "core/file_sys/patch.h"
@@ -145,6 +147,19 @@ std::unique_ptr<FileUtil::IOFileBase> NCCHContainer::AutoOpenNCCHNCSD(
     // Check if it's a simple file.
     if (has_ncch_magic(in_file)) {
         return in_file->OpenCopy();
+    }
+
+    // RomM: a streamed CIA is played from its first content, without installing it.
+    if (Common::RomM::IsStreamed(in_file->Filename()) && in_file->Filename().ends_with(".cia")) {
+        CIAContainer cia;
+        if (cia.Load(in_file->OpenCopy()) == Loader::ResultStatus::Success &&
+            !cia.GetTitleMetadata().HasEncryptedContent(cia.GetHeader())) {
+            auto content = cia.GetContentFile(0);
+            if (has_ncch_magic(content.get())) {
+                return content;
+            }
+        }
+        return std::make_unique<FileUtil::NullIOFile>();
     }
 
     std::unique_ptr<FileUtil::IOFileBase> file = in_file->OpenCopy();

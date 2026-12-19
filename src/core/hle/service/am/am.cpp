@@ -1412,6 +1412,27 @@ bool BundleCIAHandler::RegisterBundle(const std::string& filename) {
     return true;
 }
 
+bool BundleCIAHandler::RegisterCIA(const std::string& filename) { // RomM
+    FileSys::CIAContainer container;
+    const auto result = container.Load(std::make_unique<FileUtil::IOFile>(filename, "rb"));
+    if (result != Loader::ResultStatus::Success) {
+        LOG_ERROR(Service_AM, "Failed to parse cia file {}: (error {})", filename, result);
+        return false;
+    }
+    if (container.GetTitleMetadata().HasEncryptedContent(container.GetHeader())) {
+        LOG_ERROR(Service_AM, "The cia file {} is encrypted", filename);
+        return false;
+    }
+    const u64 title_id = container.GetTitleMetadata().GetTitleID();
+    if (HasTitle(title_id, Service::AM::GetTitleMediaType(title_id))) {
+        LOG_WARNING(Service_AM, "Title {:016X} of {} is already registered", title_id, filename);
+        return false;
+    }
+    cia_containers.push_back(std::move(container));
+    LOG_INFO(Service_AM, "Registered {} as title {:016X}", filename, title_id);
+    return true;
+}
+
 std::vector<std::pair<u64, FS::MediaType>> BundleCIAHandler::List() const {
     std::vector<std::pair<u64, FS::MediaType>> ret;
     for (auto& c : cia_containers) {
