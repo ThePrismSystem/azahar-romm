@@ -1,0 +1,134 @@
+# Builds Azahar RomM (arm64) for pull requests, main and release tags, and attaches the APK to the
+# run. A tag named after the Azahar release it's based on, then -romm. and a number (such as
+# 2127.1.1-romm.1), also publishes the APK as a GitHub release, which the in-app updater offers.
+#
+# Azahar's own workflows stay as they are, so that its releases merge cleanly; they are turned off
+# in this repository's Actions settings.
+name: Android
+
+on:
+  push:
+    branches: [main]
+    tags: ["*-romm.*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NDK_VERSION: 27.3.13750724
+  # Newer NDKs align libraries to 16 KB pages by default, which Android 15 devices can need.
+  ROMM_NDK_VERSION: 30.0.16248370
+  CMAKE_VERSION: 3.31.6
+
+jobs:
+  native-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Ninja
+        run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build
+
+      - name: Cache compiled files
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: native-tests
+
+      - name: Build the tests
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DENABLE_QT=OFF \
+            -DENABLE_SDL2=OFF -DENABLE_TESTS=ON -DENABLE_OPENGL=OFF -DENABLE_VULKAN=OFF \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          ninja -C build tests
+
+      # The audio tests skip themselves, as they need the console's DSP firmware.
+      - name: Run the tests
+        run: build/bin/Release/tests
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The version name comes from the nearest tag.
+          fetch-depth: 0
+          fetch-tags: true
+          submodules: recursive
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Install the Android NDK, CMake and Ninja
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ninja-build
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses > /dev/null
+          "$sdkmanager" --install "ndk;$NDK_VERSION" "ndk;$ROMM_NDK_VERSION" \
+            "cmake;$CMAKE_VERSION" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ROMM_NDK_VERSION" >> "$GITHUB_ENV"
+
+      - name: Cache vcpkg
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/romm-kit/vcpkg
+            ~/.cache/vcpkg/archives
+          key: vcpkg-${{ hashFiles('externals/RomM-On-Demand/packaging/common/vcpkg-revision.txt', 'externals/RomM-On-Demand/android/build-libromm.sh') }}
+
+      - name: Build RomM-On-Demand
+        run: externals/RomM-On-Demand/android/build-libromm.sh arm64-v8a src/android/romm/sdk
+
+      - name: Check the Kotlin code
+        working-directory: src/android
+        run: ./gradlew --no-daemon :app:ktlintCheck :app:testVanillaDebugUnitTest
+
+      - name: Build the APK
+        working-directory: src/android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [[ -n "$KEYSTORE_BASE64" ]]; then
+            base64 -d <<< "$KEYSTORE_BASE64" > "$RUNNER_TEMP/release.jks"
+            export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
+          elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            echo "Release tags need the signing secrets" >&2
+            exit 1
+          fi
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            export GIT_TAG_NAME="$GITHUB_REF_NAME"
+          fi
+          ./gradlew --no-daemon assembleVanillaRelease -Promm.abi=arm64-v8a
+          rm -f "$RUNNER_TEMP/release.jks"
+          version="${GIT_TAG_NAME:-$(git rev-parse --short HEAD)}"
+          cp app/build/outputs/apk/vanilla/release/*.apk "$GITHUB_WORKSPACE/AzaharRomM-$version.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: azahar-romm-apk
+          path: AzaharRomM-*.apk
+
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" AzaharRomM-*.apk --repo "$GITHUB_REPOSITORY"
+          --title "Azahar RomM $GITHUB_REF_NAME" --generate-notes
+          --notes "Azahar ${GITHUB_REF_NAME%-romm*} with RomM streaming and save sync, for Android (arm64).
+          It installs next to Azahar."
