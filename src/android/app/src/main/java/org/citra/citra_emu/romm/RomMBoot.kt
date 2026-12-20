@@ -74,7 +74,12 @@ object RomMBoot {
         val ready = CountDownLatch(1)
         Handler(Looper.getMainLooper()).post {
             val held = runCatching {
-                RomMSaveSync.holdBoot(path, pickerHost) { ready.countDown() }
+                RomMSaveSync.holdBoot(path, pickerHost) {
+                    // Uses up the pass for this boot, or starting the game again within a minute
+                    // would go ahead without its saves.
+                    RomMSaveSync.holdBoot(path, { null }) {}
+                    ready.countDown()
+                }
             }.onFailure { Log.w(TAG, "Preparing RomM saves failed: ${it.message}") }
                 .getOrDefault(false)
             if (!held) ready.countDown()
