@@ -19,6 +19,7 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import org.citra.citra_emu.CitraApplication
 import org.citra.citra_emu.model.Game
+import org.citra.citra_emu.romm.RomMLibrary
 import org.citra.citra_emu.utils.GameHelper
 
 class GamesViewModel : ViewModel() {
@@ -66,6 +67,7 @@ class GamesViewModel : ViewModel() {
             setGames(deserializedGames.toList())
         }
         reloadGames(false)
+        RomMLibrary.watch(viewModelScope, isReloading, { reloadGames(false) }, ::setGames) // RomM
     }
 
     fun setGames(games: List<Game>) {
@@ -112,6 +114,7 @@ class GamesViewModel : ViewModel() {
             withContext(Dispatchers.IO) {
                 setGames(GameHelper.getGames())
                 _isReloading.value = false
+                RomMLibrary.readMissingDetails() // RomM
 
                 if (directoryChanged) {
                     setShouldSwapData(true)

@@ -66,6 +66,7 @@
 #endif
 #endif
 
+#include "RomMEngine.h" // RomM
 #include "common/android_utils.h"
 #include "jni/id_cache.h"
 #include "jni/input_manager.h"
@@ -858,6 +859,8 @@ void Java_org_citra_citra_1emu_NativeLibrary_pauseEmulation([[maybe_unused]] JNI
 
 void Java_org_citra_citra_1emu_NativeLibrary_stopEmulation([[maybe_unused]] JNIEnv* env,
                                                            [[maybe_unused]] jobject obj) {
+    // RomM: ends reads that wait for the server, also those of a game that is still loading.
+    RomM::QuitGame();
     if (stop_run.exchange(true)) {
         // stop_run was already true
         return;

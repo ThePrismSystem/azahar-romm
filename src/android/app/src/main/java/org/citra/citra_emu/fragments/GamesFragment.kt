@@ -325,6 +325,8 @@ class GamesFragment : Fragment() {
             bottom = barInsets.bottom + spacingNavigation + extraListSpacing
         )
 
+        binding.rommScanBar.translationY = barInsets.top.toFloat() // RomM
+
         binding.swipeRefresh.setProgressViewEndTarget(
             false,
             barInsets.top + resources.getDimensionPixelSize(R.dimen.spacing_refresh_end)

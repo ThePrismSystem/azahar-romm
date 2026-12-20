@@ -472,6 +472,7 @@ object NativeLibrary {
         }
 
         emulationActivity.runOnUiThread {
+            if (emulationActivity.isFinishing) return@runOnUiThread // RomM: quit while it loaded
             EmulationErrorDialogFragment.newInstance(resultCode).showNow(
                 emulationActivity.supportFragmentManager,
                 EmulationErrorDialogFragment.TAG

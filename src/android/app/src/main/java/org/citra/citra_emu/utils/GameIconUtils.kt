@@ -21,13 +21,24 @@ import coil.transform.RoundedCornersTransformation
 import java.nio.IntBuffer
 import org.citra.citra_emu.R
 import org.citra.citra_emu.model.Game
+import org.citra.citra_emu.romm.RomMLibrary
 
 class GameIconFetcher(private val game: Game, private val options: Options) : Fetcher {
     override suspend fun fetch(): FetchResult = DrawableResult(
-        drawable = getGameIcon(game.icon)!!.toDrawable(options.context.resources),
+        drawable = streamedGameCover() // RomM
+            ?: getGameIcon(game.icon ?: RomMLibrary.icon(game))!!
+                .toDrawable(options.context.resources),
         isSampled = false,
         dataSource = DataSource.DISK
     )
+
+    /** RomM: the cover of a streamed game whose own icon isn't known. */
+    private fun streamedGameCover() =
+        if (RomMLibrary.isRomMGame(game) && RomMLibrary.icon(game) == null) {
+            RomMLibrary.cover(options.context, game)
+        } else {
+            null
+        }
 
     private fun getGameIcon(vector: IntArray?): Bitmap? {
         val bitmap = Bitmap.createBitmap(48, 48, Bitmap.Config.RGB_565)

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright 2026 Azahar RomM contributors -->
+<!-- Licensed under GPLv3 or any later version -->
+<!-- RomM: Azahar's own wording for the RomM kit's screens. Kept apart from strings.xml so that
+     merging Azahar's releases never touches it. -->
+<resources>
+    <string name="romm_saves_state_note">States made by another Azahar version may not load.</string>
+    <string name="romm_settings_description">Stream games from your RomM server and sync saves with it</string>
+    <string name="romm_step_found">Found %1$d 3DS games</string>
+    <string name="romm_sync_saves_description">Save data and extra data of every game that is also in your RomM library, however it was launched.</string>
+    <string name="romm_sync_states_description">Slots 1 to 10. States only load in the Azahar version that made them.</string>
+</resources>

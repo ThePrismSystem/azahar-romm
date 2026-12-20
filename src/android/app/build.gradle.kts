@@ -21,7 +21,9 @@ plugins {
  * next 680 years.
  */
 val autoVersion = (((System.currentTimeMillis() / 1000) - 1451606400) / 10).toInt()
-val abiFilter = listOf("arm64-v8a", "x86_64")
+// RomM: -Promm.abi=arm64-v8a builds for one ABI only.
+val abiFilter = providers.gradleProperty("romm.abi").orNull?.split(",")
+    ?: listOf("arm64-v8a", "x86_64")
 
 val downloadedJniLibsPath = "${layout.buildDirectory.get().asFile.path}/downloadedJniLibs"
 
@@ -61,9 +63,7 @@ android {
     }
 
     defaultConfig {
-        // The application ID refers to Lime3DS to allow for
-        // the Play Store listing, which was originally set up for Lime3DS, to still be used.
-        applicationId = "org.azahar_emu.azahar"
+        applicationId = "io.github.theprismsystem.azaharromm" // RomM: installs beside Azahar
         minSdk = 29
         targetSdk = 37
         versionCode = autoVersion
@@ -126,6 +126,7 @@ android {
         // Attaches 'debug' suffix to version and package name, allowing installation alongside the release build.
         register("relWithDebInfo") {
             initWith(getByName("release"))
+            matchingFallbacks += "release" // RomM: the kit only has release and debug
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
             signingConfig = signingConfigs.getByName("debug")
@@ -147,6 +148,7 @@ android {
         // allow other work to be done on these devices.
         register("relWithDebInfoLite") {
             initWith(getByName("relWithDebInfo"))
+            matchingFallbacks += "release" // RomM
             signingConfig = signingConfigs.getByName("debug")
             isDebuggable = false
             installation {
@@ -195,11 +197,15 @@ android {
         named("main") {
             // Set up path for downloaded native libraries
             jniLibs.srcDir(downloadedJniLibsPath)
+            jniLibs.srcDir("../romm/sdk/lib") // RomM: libromm.so from build-libromm.sh
         }
     }
 }
 
 dependencies {
+    // RomM: the kit asks for a newer Material version, which changes how Azahar's screens look.
+    implementation(project(":romm-kit")) { exclude(group = "com.google.android.material") }
+    testImplementation("junit:junit:4.13.2") // RomM
     implementation("androidx.activity:activity-ktx:1.9.2")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.core:core-splashscreen:1.0.1")

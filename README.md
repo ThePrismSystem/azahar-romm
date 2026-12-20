@@ -14,6 +14,28 @@ The project continues the legacy of **Citra** and is actively developed by a com
 
 *Azahar is not affiliated with or endorsed by Nintendo.*
 
+# This fork: Azahar RomM
+
+Azahar RomM adds [RomM](https://github.com/rommapp/romm) to the Android version of Azahar. Sign in to your RomM server under Options > RomM, and the 3DS games in your RomM library show up in the game list beside the ones on the device. They stream while you play, through [RomM-On-Demand](https://github.com/ThePrismSystem/RomM-On-Demand), so nothing has to be copied to the device first.
+
+- It plays decrypted `.3ds`, `.cci`, `.cxi`, `.app` and `.3dsx` files, and their Z3DS versions. CIA files play too, without installing them, if they are games and decrypted.
+- A game that is both on the device and in RomM shows once, as the local copy.
+- Updates and DLC from RomM are streamed as well, for streamed games and for games on the device. They have to be decrypted CIA files, either in the game's `update` and `dlc` folders or as entries of their own. An update or DLC that is installed on the device is used instead of the one in RomM.
+- Saves, extra data and save states (slots 1 to 10) sync with RomM. RomM's save comes down before the game starts and the device's save goes up when it stops. When RomM has a save this device hasn't seen, you pick which one to play with; "RomM saves" in a game's details opens the same choice at any time.
+- Streamed data stays in a RAM cache and, if you want, in a storage cache on internal storage or an SD card.
+- The app keeps the order in which a game reads its data at the start as a private note of the game in RomM (tag `read-order`), so its first start on another device loads faster. It adds the note after 150 seconds of play if the game has none for these files.
+- "Show RomM Streaming Stats", with the performance overlay settings, shows how much of the game is cached, the download speed and any waits on the network.
+
+It installs beside Azahar as its own app (`io.github.theprismsystem.azaharromm`), and its updater follows this repository's releases. Release tags name the Azahar release they are based on, such as `2127.1.1-romm.1`. The other platforms are unchanged and not released here; please don't report problems with this fork to Azahar.
+
+To build it you need the Android SDK with NDK 27.3.13750724 (for Azahar), NDK 28 or newer (for RomM-On-Demand) and CMake 3.25 or newer, Java 17 and Ninja:
+
+```sh
+git submodule update --init --recursive
+externals/RomM-On-Demand/android/build-libromm.sh arm64-v8a src/android/romm/sdk
+cd src/android && ./gradlew assembleVanillaRelease -Promm.abi=arm64-v8a
+```
+
 # Installation
 
 ### Windows

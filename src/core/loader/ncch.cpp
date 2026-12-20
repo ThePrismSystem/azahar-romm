@@ -11,6 +11,7 @@
 #include "common/file_util.h"
 #include "common/literals.h"
 #include "common/logging/log.h"
+#include "common/romm_files.h" // RomM
 #include "common/settings.h"
 #include "common/string_util.h"
 #include "common/swap.h"
@@ -513,6 +514,13 @@ void AppLoader_NCCH::LoadBundle() {
     if (base_ncch.IsFileBundle()) {
         if (auto am = Service::AM::GetModule(system)) {
             am->GetBundleCIAHandler()->RegisterBundle(base_ncch.GetFile()->Filename());
+        }
+    }
+
+    // RomM: the updates and DLC streamed with the game
+    if (auto am = Service::AM::GetModule(system)) {
+        for (const auto& add_on : Common::RomM::GetAddOns()) {
+            am->GetBundleCIAHandler()->RegisterCIA(add_on);
         }
     }
 }

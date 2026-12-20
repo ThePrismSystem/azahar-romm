@@ -34,6 +34,11 @@ add_library(citra-android SHARED
     native_log.cpp
 )
 
+# RomM: stream games from a RomM server through RomM-On-Demand (externals/RomM-On-Demand).
+include(${CMAKE_SOURCE_DIR}/externals/RomM-On-Demand/android/native/RomMKit.cmake) # RomM
+romm_kit_add(citra-android ${CMAKE_SOURCE_DIR}/src/android/romm/sdk/lib/${ANDROID_ABI}/libromm.so) # RomM
+target_sources(citra-android PRIVATE romm/RomMAzahar.cpp) # RomM
+
 target_link_libraries(citra-android PRIVATE audio_core citra_common citra_core input_common network)
 target_link_libraries(citra-android PRIVATE android camera2ndk inih jnigraphics log mediandk yuv)
 

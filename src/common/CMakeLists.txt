@@ -68,6 +68,8 @@ add_library(citra_common STATIC EXCLUDE_FROM_ALL
     precompiled_headers.h
     quaternion.h
     ring_buffer.h
+    romm_files.cpp # RomM
+    romm_files.h # RomM
     scm_rev.cpp
     scm_rev.h
     scope_exit.h

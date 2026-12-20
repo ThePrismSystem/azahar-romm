@@ -48,6 +48,10 @@
 #define CORE_FILE std::FILE
 #endif
 
+namespace Common::RomM {
+class File; // RomM
+}
+
 namespace FileUtil {
 
 // User paths for GetUserPath
@@ -655,6 +659,8 @@ private:
     CORE_FILE* m_file = nullptr;
     int m_fd = -1;
     bool m_good = true;
+    std::unique_ptr<Common::RomM::File> m_stream; // RomM: a romm:// file, instead of m_file
+    u64 m_stream_pos = 0;                         // RomM
 #ifdef HAVE_LIBRETRO_VFS
     // pread() doesn't touch the file position, so it's safe alongside
     // concurrent fread/fwrite. Libretro VFS has no pread equivalent, so

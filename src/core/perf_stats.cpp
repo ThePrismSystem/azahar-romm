@@ -12,6 +12,7 @@
 #include <fmt/chrono.h>
 #include <fmt/format.h>
 #include "common/file_util.h"
+#include "common/romm_files.h" // RomM
 #include "common/settings.h"
 #include "core/core_timing.h"
 #include "core/perf_stats.h"
@@ -114,6 +115,7 @@ void PerfStats::EndGameFrame() {
     game_frames += 1;
     total_game_frames += 1;
     PerfStats::game_frames_updated = true;
+    Common::RomM::FrameShown(); // RomM
 }
 
 double PerfStats::GetMeanFrametime() const {

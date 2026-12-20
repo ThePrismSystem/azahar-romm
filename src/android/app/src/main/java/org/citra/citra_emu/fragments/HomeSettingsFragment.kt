@@ -38,6 +38,7 @@ import org.citra.citra_emu.features.settings.ui.SettingsActivity
 import org.citra.citra_emu.features.settings.utils.SettingsFile
 import org.citra.citra_emu.model.Game
 import org.citra.citra_emu.model.HomeSetting
+import org.citra.citra_emu.romm.RomMLibrary
 import org.citra.citra_emu.ui.main.MainActivity
 import org.citra.citra_emu.utils.GameHelper
 import org.citra.citra_emu.utils.GpuDriverHelper
@@ -77,6 +78,7 @@ class HomeSettingsFragment : Fragment() {
         mainActivity = requireActivity() as MainActivity
 
         val optionsList = listOf(
+            RomMLibrary.homeSetting(requireContext()), // RomM
             HomeSetting(
                 R.string.grid_menu_core_settings,
                 R.string.settings_description,

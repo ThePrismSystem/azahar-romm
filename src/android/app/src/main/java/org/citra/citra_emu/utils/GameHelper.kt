@@ -19,6 +19,7 @@ import org.citra.citra_emu.R
 import org.citra.citra_emu.model.CheapDocument
 import org.citra.citra_emu.model.Game
 import org.citra.citra_emu.model.GameInfo
+import org.citra.citra_emu.romm.RomMLibrary
 
 object GameHelper {
     const val KEY_GAME_PATH = "game_path"
@@ -53,7 +54,7 @@ object GameHelper {
             .apply()
 
         cachedGameList = games.toMutableList()
-        return games.toList()
+        return RomMLibrary.withRemoteGames(games.toList()) // RomM
     }
 
     private fun addGamesRecursive(
@@ -177,6 +178,7 @@ object GameHelper {
         if (parcelable != null) return parcelable
 
         val uri = getLaunchUri(intent) ?: return null
+        RomMLibrary.gameAt(uri.toString())?.let { return it } // RomM
         return try {
             if (BuildUtil.isGooglePlayBuild || uri.toString().startsWith("!")) {
                 getGame(
